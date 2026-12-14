@@ -23,3 +23,15 @@ class DocumentTest(unittest.TestCase):
             driver = Mock()
             driver.execute_script.return_value = [200, "application/json", text]
             self.assertEqual(read_document(driver, False), (200, {"Content-Type": "text/plain"}, text))
+
+    def test_diagnostics_are_optional_and_redacted(self):
+        import os
+        from unittest.mock import patch
+        driver = Mock()
+        driver.execute_script.return_value = [403, "application/json", '{"message":"Forbidden secret"}']
+        for enabled in ("false", "true"):
+            with patch.dict(os.environ, LOG_ERROR_CATEGORY=enabled), self.assertLogs(level="INFO") as logs:
+                read_document(driver, False)
+            line = logs.output[-1]
+            self.assertNotIn("secret", line)
+            self.assertEqual("category=denied" in line, enabled == "true")
