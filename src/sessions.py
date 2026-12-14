@@ -75,7 +75,7 @@ class SessionsStorage:
         session, fresh = self.create(session_id)
 
         if ttl is not None and not fresh and session.lifetime() > ttl:
-            logging.debug(f'session\'s lifetime has expired, so the session is recreated (session_id={session_id})')
+            logging.debug("Session expired")
             session, fresh = self.create(session_id, force_new=True)
 
         return session, fresh

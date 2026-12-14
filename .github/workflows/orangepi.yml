@@ -1,0 +1,45 @@
+name: Orange Pi ARM64
+on:
+  push:
+    branches: [release/orangepi]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: orangepi
+  cancel-in-progress: true
+jobs:
+  release:
+    if: github.ref == 'refs/heads/release/orangepi'
+    runs-on: ubuntu-24.04-arm
+    env:
+      IMAGE: ghcr.io/byancar/flaresolverr
+    steps:
+      - uses: actions/checkout@v6
+      - run: PYTHONPATH=src python3 -m unittest discover -s tests
+      - run: docker build -t "$IMAGE:orangepi-$GITHUB_SHA" .
+      - name: Smoke test
+        run: |
+          docker run -d --name flare "$IMAGE:orangepi-$GITHUB_SHA"
+          docker exec -i flare python - <<'PY'
+          import time, urllib.request, json
+          for _ in range(90):
+              try:
+                  with urllib.request.urlopen('http://localhost:8191/', timeout=2) as res:
+                      assert json.load(res)['version']
+                      break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Server unavailable")
+          PY
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          docker push "$IMAGE:orangepi-$GITHUB_SHA"
+          docker tag "$IMAGE:orangepi-$GITHUB_SHA" "$IMAGE:orangepi"
+          docker push "$IMAGE:orangepi"

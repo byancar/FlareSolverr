@@ -1,4 +1,5 @@
 import logging
+from document_response import read_document
 import platform
 import sys
 import time
@@ -97,7 +98,7 @@ def health_endpoint() -> HealthResponse:
 
 def controller_v1_endpoint(req: V1RequestBase) -> V1ResponseBase:
     start_ts = int(time.time() * 1000)
-    logging.info(f"Incoming request => POST /v1 body: {utils.object_to_dict(req)}")
+    logging.info("Incoming POST /v1")
     res: V1ResponseBase
     try:
         res = _controller_v1_handler(req)
@@ -106,12 +107,11 @@ def controller_v1_endpoint(req: V1RequestBase) -> V1ResponseBase:
         res.__error_500__ = True
         res.status = STATUS_ERROR
         res.message = "Error: " + str(e)
-        logging.error(res.message)
+        logging.error("Request failed: %s", type(e).__name__)
 
     res.startTimestamp = start_ts
     res.endTimestamp = int(time.time() * 1000)
     res.version = utils.get_flaresolverr_version()
-    logging.debug(f"Response => POST /v1 body: {utils.object_to_dict(res)}")
     logging.info(f"Response in {(res.endTimestamp - res.startTimestamp) / 1000} s")
     return res
 
@@ -235,12 +235,7 @@ def _resolve_challenge(req: V1RequestBase, method: str) -> ChallengeResolutionT:
             ttl = timedelta(minutes=req.session_ttl_minutes) if req.session_ttl_minutes else None
             session, fresh = SESSIONS_STORAGE.get(session_id, ttl)
 
-            if fresh:
-                logging.debug(f"new session created to perform the request (session_id={session_id})")
-            else:
-                logging.debug(f"existing session is used to perform the request (session_id={session_id}, "
-                              f"lifetime={str(session.lifetime())}, ttl={str(ttl)})")
-
+            logging.debug("Session created=%s", fresh)
             driver = session.driver
         else:
             driver = utils.get_webdriver(req.proxy)
@@ -299,7 +294,7 @@ def _get_turnstile_token(driver: WebDriver, tabs: int):
         turnstile_token = token_input.get_attribute("value")
         if turnstile_token:
             if turnstile_token != current_value:
-                logging.info(f"Turnstile token: {turnstile_token}")
+                logging.debug("Token received")
                 return turnstile_token
         logging.debug(f"Failed to extract token possibly click failed")        
 
@@ -323,7 +318,6 @@ def _get_turnstile_token(driver: WebDriver, tabs: int):
 def _resolve_turnstile_captcha(req: V1RequestBase, driver: WebDriver):
     turnstile_token = None
     if req.tabs_till_verify is not None:
-        logging.debug(f'Navigating to... {req.url} in order to pass the turnstile challenge')
         driver.get(req.url)
 
         turnstile_challenge_found = False
@@ -363,7 +357,6 @@ def _evil_logic(req: V1RequestBase, driver: WebDriver, method: str) -> Challenge
             "*.WOFF", "*.WOFF2", "*.TTF", "*.OTF", "*.EOT"
         ]
         try:
-            logging.debug("Network.setBlockedURLs: %s", block_urls)
             driver.execute_cdp_cmd("Network.enable", {})
             driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": block_urls})
         except Exception:
@@ -371,7 +364,6 @@ def _evil_logic(req: V1RequestBase, driver: WebDriver, method: str) -> Challenge
             logging.debug("Network.setBlockedURLs failed or unsupported on this webdriver")
 
     # navigate to the page
-    logging.debug(f"Navigating to... {req.url}")
     turnstile_token = None
 
     if method == "POST":
@@ -395,8 +387,6 @@ def _evil_logic(req: V1RequestBase, driver: WebDriver, method: str) -> Challenge
             driver.get(req.url)
 
     # wait for the page
-    if utils.get_config_log_html():
-        logging.debug(f"Response HTML:\n{driver.page_source}")
     html_element = driver.find_element(By.TAG_NAME, "html")
     page_title = driver.title
 
@@ -471,19 +461,16 @@ def _evil_logic(req: V1RequestBase, driver: WebDriver, method: str) -> Challenge
         res.message = "Challenge not detected!"
 
     challenge_res = ChallengeResolutionResultT({})
-    challenge_res.url = driver.current_url
-    challenge_res.status = 200  # todo: fix, selenium not provides this info
     challenge_res.userAgent = utils.get_user_agent(driver)
     challenge_res.turnstile_token = turnstile_token
+    if not req.returnOnlyCookies and req.waitInSeconds and req.waitInSeconds > 0:
+        time.sleep(req.waitInSeconds)
 
+    challenge_res.url = driver.current_url
+    challenge_res.status, headers, body = read_document(driver, req.returnOnlyCookies)
     if not req.returnOnlyCookies:
-        challenge_res.headers = {}  # todo: fix, selenium not provides this info
-
-        if req.waitInSeconds and req.waitInSeconds > 0:
-            logging.info("Waiting " + str(req.waitInSeconds) + " seconds before returning the response...")
-            time.sleep(req.waitInSeconds)
-
-        challenge_res.response = driver.page_source
+        challenge_res.headers = headers
+        challenge_res.response = body
 
     if req.returnScreenshot:
         challenge_res.screenshot = driver.get_screenshot_as_base64()
