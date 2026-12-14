@@ -22,6 +22,7 @@ jobs:
       - name: Smoke test
         run: |
           docker run -d --name flare "$IMAGE:orangepi-$GITHUB_SHA"
+          trap 'docker logs flare' ERR
           docker exec -i flare python - <<'PY'
           import time, urllib.request, json
           for _ in range(90):
