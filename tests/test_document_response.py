@@ -35,3 +35,9 @@ class DocumentTest(unittest.TestCase):
             line = logs.output[-1]
             self.assertNotIn("secret", line)
             self.assertEqual("category=denied" in line, enabled == "true")
+
+    def test_invalid_token_has_a_fixed_label(self):
+        from document_response import error_category
+        for message in ("Invalid token", "TOKEN_INVALID", "invalid-token"):
+            self.assertEqual(error_category({"message": message}), "invalid_token")
+        self.assertEqual(error_category({"token": "secret"}), "unknown")
