@@ -9,3 +9,5 @@ Execute PYTHONPATH=src python3 -m unittest discover -s tests no Linux. Verifique
 ## Diagnostico de erros HTTP
 
 LOG_ERROR_CATEGORY=true habilita uma categoria limitada para documentos JSON com status 400 ou superior. O padrao e desligado. O rotulo unknown significa que o texto nao corresponde a uma categoria conhecida. Nunca registrar o texto original. A API /v1 permanece inalterada.
+
+Em 14/12/2026 a consulta de populares do Comix 1.6.70 recebeu HTTP 403 JSON com os termos invalid e token. A categoria invalid_token cobre as mensagens diretas. A origem do token permanece indeterminada. MangaDex retornou 20 obras na mesma replica.

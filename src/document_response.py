@@ -27,6 +27,8 @@ def error_category(data):
             continue
         label = value.lower().replace("_", " ").replace("-", " ")
         for phrase, category in (
+            ("invalid token", "invalid_token"),
+            ("token invalid", "invalid_token"),
             ("invalid signature", "invalid_signature"),
             ("invalid request", "invalid_request"),
             ("expired", "expired"),
