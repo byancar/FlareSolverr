@@ -1,0 +1,8 @@
+services:
+  flaresolverr:
+    image: ghcr.io/byancar/flaresolverr:orangepi
+    restart: unless-stopped
+    shm_size: 256m
+    mem_limit: 1g
+    environment:
+      LOG_LEVEL: info

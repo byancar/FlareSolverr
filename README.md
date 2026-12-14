@@ -373,3 +373,9 @@ to the file name of one of the adapters inside the `/captcha` directory.
 
 - C# implementation => https://github.com/FlareSolverr/FlareSolverrSharp
 
+
+## Orange Pi ARM64
+
+Use [compose.orangepi.yaml](compose.orangepi.yaml) on the same Docker network as Suwayomi. Set the service URL to `http://flaresolverr:8191`. The image is `ghcr.io/byancar/flaresolverr:orangepi`. Pin `orangepi-<commit SHA>` for reproducibility.
+
+The final document status is reported separately from the API status. Zero means unavailable. JSON documents return validated text when available. Request bodies and HTML dumps are disabled in this branch, including LOG_HTML. See [operating notes](docs/memory.md).

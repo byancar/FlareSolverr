@@ -12,7 +12,7 @@ def error_plugin(callback):
         try:
             actual_response = callback(*args, **kwargs)
         except Exception as e:
-            logging.error(str(e))
+            logging.error("Handler failed: %s", type(e).__name__)
             actual_response = {
                 "error": str(e)
             }
