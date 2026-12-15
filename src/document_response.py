@@ -21,14 +21,20 @@ def reject_constant(value):
 def error_category(data):
     if not isinstance(data, dict):
         return "unknown"
+    labels = []
     for field in ("code", "error", "message", "detail", "status"):
         value = data.get(field)
         if not isinstance(value, str):
             continue
-        label = value.lower().replace("_", " ").replace("-", " ")
+        label = " ".join(value.lower().replace("_", " ").replace("-", " ").split())
+        # Check all fields before accepting a generic denial from an earlier field.
+        if label.rstrip(".!").strip() in ("invalid token", "token invalid", "token is invalid"):
+            return "invalid_token"
+        labels.append(label)
+
+    fallback = "unknown"
+    for label in labels:
         for phrase, category in (
-            ("invalid token", "invalid_token"),
-            ("token invalid", "invalid_token"),
             ("invalid signature", "invalid_signature"),
             ("invalid request", "invalid_request"),
             ("expired", "expired"),
@@ -42,8 +48,11 @@ def error_category(data):
             ("maintenance", "maintenance"),
         ):
             if phrase in label:
+                if category == "denied":
+                    fallback = "denied"
+                    continue
                 return category
-    return "unknown"
+    return fallback
 
 
 def read_document(driver, cookies_only):

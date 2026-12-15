@@ -36,8 +36,24 @@ class DocumentTest(unittest.TestCase):
             self.assertNotIn("secret", line)
             self.assertEqual("category=denied" in line, enabled == "true")
 
-    def test_invalid_token_has_a_fixed_label(self):
+    def test_error_categories(self):
         from document_response import error_category
-        for message in ("Invalid token", "TOKEN_INVALID", "invalid-token"):
-            self.assertEqual(error_category({"message": message}), "invalid_token")
-        self.assertEqual(error_category({"token": "secret"}), "unknown")
+        cases = [
+            ({"message": "Invalid token"}, "invalid_token"),
+            ({"message": "TOKEN_INVALID"}, "invalid_token"),
+            ({"detail": "invalid-token"}, "invalid_token"),
+            ({"message": "Token is invalid."}, "invalid_token"),
+            ({"message": "Token invalidation succeeded"}, "unknown"),
+            ({"message": "Invalid token format"}, "unknown"),
+            ({"code": "FORBIDDEN", "message": "Invalid token"}, "invalid_token"),
+            ({"message": "Forbidden secret"}, "denied"),
+            ({"detail": "invalid signature"}, "invalid_signature"),
+            ({"token": "secret"}, "unknown"),
+            ({"message": "Not an invalid token"}, "unknown"),
+            ({"status": "403"}, "unknown"),
+            ({"error": "Too many requests"}, "rate_limit"),
+            ({"code": "FORBIDDEN", "detail": "Invalid signature"}, "invalid_signature"),
+        ]
+        for data, expected in cases:
+            with self.subTest(data=data):
+                self.assertEqual(error_category(data), expected)

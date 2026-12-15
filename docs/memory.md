@@ -1,13 +1,15 @@
 # Orange Pi ARM64
 
-A branch release/orangepi publica a imagem no GHCR depois dos testes e da inicializacao do servidor. O Compose usa a rede interna. Configure o Suwayomi na mesma rede com http://flaresolverr:8191. Para rollback, fixe a tag orangepi-<sha> validada.
+The `release/orangepi` branch publishes the image to GHCR after the tests pass and the server starts successfully. Compose uses the internal network. Configure Suwayomi on the same network to use `http://flaresolverr:8191`. To roll back, pin the previously validated `orangepi-<sha>` tag.
 
-O POST /v1 indica o resultado do servico. solution.status representa o documento final via PerformanceNavigationTiming.responseStatus e vale 0 quando indisponivel. O navegador fornece o MIME efetivo, sem garantir acesso aos cabecalhos originais. JSON valido usa o texto do visualizador. HTML usa o DOM serializado. Nenhum campo result e adicionado aos dados da origem.
+After publishing the image, CI tags the release commit as `v<version>-<12-character SHA>-orangepi`. The SHA distinguishes builds that share the same package version. The suffix keeps Git tags separate from upstream releases.
 
-Execute PYTHONPATH=src python3 -m unittest discover -s tests no Linux. Verifique status, formato e duracao nos logs. Evite publicar cookies, URLs completas ou corpos de resposta.
+The HTTP status of `POST /v1` indicates the service outcome. `solution.status` reports the final document's HTTP status through `PerformanceNavigationTiming.responseStatus` and defaults to 0 when unavailable. The browser provides the effective MIME type but may lack access to the original headers. For valid JSON, FlareSolverr uses the text from the viewer. For HTML, it uses the serialized DOM. It adds no `result` field to the origin data.
 
-## Diagnostico de erros HTTP
+On Linux, run `PYTHONPATH=src python3 -m unittest discover -s tests`. Check the logs for status, format, and duration. Avoid publishing cookies, full URLs, or response bodies.
 
-LOG_ERROR_CATEGORY=true habilita uma categoria limitada para documentos JSON com status 400 ou superior. O padrao e desligado. O rotulo unknown significa que o texto nao corresponde a uma categoria conhecida. Nunca registrar o texto original. A API /v1 permanece inalterada.
+## Troubleshooting HTTP errors
 
-Em 14/12/2026 a consulta de populares do Comix 1.6.70 recebeu HTTP 403 JSON com os termos invalid e token. A categoria invalid_token cobre as mensagens diretas. A origem do token permanece indeterminada. MangaDex retornou 20 obras na mesma replica.
+`LOG_ERROR_CATEGORY=true` enables classification of JSON documents with HTTP status codes of 400 or higher using a limited set of categories. This feature is off by default. The `unknown` label means the text matches no known category. Never log the original text. The `/v1` API remains unchanged.
+
+On December 14, 2026, the popular titles query in Comix 1.6.70 received an HTTP 403 JSON response containing the terms `invalid` and `token`. The `invalid_token` category covers explicit invalid token messages. The token's origin remains unknown. MangaDex returned 20 titles on the same replica.
