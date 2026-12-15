@@ -11,12 +11,20 @@ concurrency:
   cancel-in-progress: true
 jobs:
   release:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     if: github.ref == 'refs/heads/release/orangepi'
     runs-on: ubuntu-24.04-arm
     env:
       IMAGE: ghcr.io/byancar/flaresolverr
     steps:
       - uses: actions/checkout@v6
+      - name: Derive Orange Pi tag from the package version and commit
+        id: version
+        run: |
+          version=$(jq -er .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=v$version-${GITHUB_SHA:0:12}-orangepi" >> "$GITHUB_OUTPUT"
       - run: PYTHONPATH=src python3 -m unittest discover -s tests
       - run: docker build -t "$IMAGE:orangepi-$GITHUB_SHA" .
       - name: Smoke test
@@ -44,3 +52,18 @@ jobs:
           docker push "$IMAGE:orangepi-$GITHUB_SHA"
           docker tag "$IMAGE:orangepi-$GITHUB_SHA" "$IMAGE:orangepi"
           docker push "$IMAGE:orangepi"
+
+  tag:
+    name: Tag Orange Pi release
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Push release tag
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          [[ "$TAG" == v*-orangepi ]]
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
